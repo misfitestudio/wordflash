@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <rect width="192" height="192" rx="42.24" fill="#f7f7f2"/>
+  <rect x="19.200000000000003" y="19.200000000000003" width="153.60000000000002" height="67.19999999999999" rx="11.52" fill="#111111"/>
+  <text x="96.0" y="66.24" font-family="serif" font-size="42.24" fill="#f7f7f2" text-anchor="middle" font-weight="bold">WORD</text>
+  <rect x="19.200000000000003" y="99.84" width="69.12" height="34.56" rx="7.68" fill="#FF3EB5"/>
+  <rect x="103.68" y="99.84" width="69.12" height="34.56" rx="7.68" fill="#5BC8F5"/>
+  <rect x="19.200000000000003" y="142.07999999999998" width="69.12" height="34.56" rx="7.68" fill="#4CD137"/>
+  <rect x="103.68" y="142.07999999999998" width="69.12" height="34.56" rx="7.68" fill="#FFD23F"/>
+</svg>

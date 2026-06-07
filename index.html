@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>WordFlash</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="WordFlash">
+  <link rel="apple-touch-icon" href="icons/icon-192.svg">
+  <meta name="theme-color" content="#111111">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;600;700&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; width: 100%; background: #f7f7f2; overflow: hidden; user-select: none; touch-action: none; }
+  body { display: flex; flex-direction: column; align-items: center; font-family: 'DM Sans', sans-serif; }
+
+  /* HEADER */
+  #header { width: 100%; max-width: 480px; padding: 12px 20px 6px; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
+  .hstat { text-align: center; }
+  .hstat-n { font-family: 'Bebas Neue', sans-serif; font-size: 1.8rem; line-height: 1; color: #111; }
+  .hstat-l { font-size: 0.58rem; letter-spacing: 3px; text-transform: uppercase; color: #aaa; margin-top: 2px; }
+  #racha-n { transition: color 0.2s; }
+  #racha-n.hot { color: #FF3EB5; }
+
+  /* LEVEL BAR */
+  #level-bar { width: 100%; max-width: 480px; padding: 0 20px 4px; flex-shrink: 0; display: flex; align-items: center; gap: 10px; }
+  #level-label { font-family: 'Bebas Neue', sans-serif; font-size: 0.9rem; letter-spacing: 2px; color: #aaa; white-space: nowrap; }
+  #progress-bar { flex: 1; height: 6px; background: #e8e8e8; border-radius: 3px; overflow: hidden; }
+  #progress-fill { height: 100%; background: #111; border-radius: 3px; transition: width 0.4s; }
+
+  /* GAME */
+  #game { width: 100%; max-width: 480px; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 16px 70px; gap: 14px; }
+
+  /* Image grid */
+  #images-grid { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+  .img-card {
+    background: #fff; border-radius: 20px; border: 3px solid #eee;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+    position: relative; overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .img-card .emoji { font-size: 3.5rem; line-height: 1; }
+  .img-card .cover {
+    position: absolute; inset: 0;
+    background: #fff; border-radius: 16px;
+    opacity: 0; transition: opacity 0.3s; pointer-events: none;
+  }
+  .img-card .cover.show { opacity: 1; }
+
+  /* Timer */
+  #timer-wrap { width: 100%; }
+  #timer-bg { width: 100%; height: 6px; background: #e8e8e8; border-radius: 3px; overflow: hidden; }
+  #timer-fill { height: 100%; background: #FF3EB5; border-radius: 3px; }
+
+  /* Phase */
+  #phase-label { font-family: 'Bebas Neue', sans-serif; font-size: 0.95rem; letter-spacing: 3px; color: #aaa; text-align: center; min-height: 1.3em; }
+
+  /* Options */
+  #options { width: 100%; display: grid; gap: 10px; }
+  .opt-btn {
+    padding: 14px 10px; border-radius: 14px; border: 3px solid #e8e8e8;
+    background: #fff; font-family: 'DM Sans', sans-serif;
+    font-size: 1.1rem; font-weight: 700; color: #111; cursor: pointer;
+    text-transform: uppercase; letter-spacing: 1px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    opacity: 0; pointer-events: none; transform: translateY(8px);
+    transition: opacity 0.25s, transform 0.25s, border-color 0.15s, background 0.15s;
+  }
+  .opt-btn.visible { opacity: 1; pointer-events: auto; transform: translateY(0); }
+  .opt-btn:active { transform: scale(0.97); }
+  .opt-btn.selected { border-color: #5BC8F5; background: rgba(91,200,245,0.12); }
+  .opt-btn.correct  { border-color: #06D6A0; background: rgba(6,214,160,0.14); color: #06893f; }
+  .opt-btn.wrong    { border-color: #E84040; background: rgba(232,64,64,0.10); color: #c00; }
+  .opt-btn.missed   { border-color: #06D6A0; background: rgba(6,214,160,0.10); }
+
+
+
+  /* Flash */
+  #flash { position: fixed; inset: 0; pointer-events: none; z-index: 100; opacity: 0; }
+  #flash.hit  { animation: fhit 0.35s ease forwards; background: rgba(6,214,160,0.18); }
+  #flash.miss { animation: fout 0.35s ease forwards; background: rgba(232,64,64,0.2); }
+  @keyframes fhit { 0%{opacity:1} 100%{opacity:0} }
+  @keyframes fout { 0%{opacity:1} 100%{opacity:0} }
+
+  /* OVERLAYS */
+  .ov { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; z-index: 300; padding: 28px; background: rgba(247,247,242,0.97); }
+  .ov h1 { font-family: 'Bebas Neue', sans-serif; font-size: 3rem; letter-spacing: 6px; color: #111; text-align: center; }
+  .ov p { font-size: 0.92rem; text-align: center; max-width: 300px; line-height: 1.7; color: #666; }
+  .ov strong { color: #111; }
+  .big-btn { padding: 13px 48px; background: #111; color: #fff; border: none; border-radius: 14px; font-family: 'Bebas Neue', sans-serif; font-size: 1.3rem; letter-spacing: 3px; cursor: pointer; }
+  .big-btn:active { opacity: 0.75; }
+  .stat-row { display: flex; gap: 24px; text-align: center; flex-wrap: wrap; justify-content: center; }
+  .stat-n { font-family: 'Bebas Neue', sans-serif; font-size: 2.8rem; line-height: 1; color: #111; }
+  .stat-l { font-size: 0.6rem; letter-spacing: 3px; color: #aaa; text-transform: uppercase; margin-top: 3px; }
+
+  #time-row { display: flex; gap: 10px; }
+  .tbtn { padding: 9px 18px; border-radius: 8px; border: 3px solid #ddd; background: transparent; color: #111; font-family: 'Bebas Neue', sans-serif; font-size: 1rem; letter-spacing: 2px; cursor: pointer; }
+  .tbtn.sel { border-color: #FF3EB5; background: rgba(255,62,181,0.08); color: #FF3EB5; }
+  .lvlbtn { padding: 9px 18px; border-radius: 8px; border: 3px solid #ddd; background: transparent; color: #111; font-family: 'Bebas Neue', sans-serif; font-size: 1rem; letter-spacing: 2px; cursor: pointer; }
+  .lvlbtn.sel { border-color: #5BC8F5; background: rgba(91,200,245,0.1); color: #1a9abf; }
+
+  /* Level up splash */
+  #levelup {
+    position: fixed; inset: 0; z-index: 400;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(247,247,242,0.97); gap: 12px;
+    opacity: 0; pointer-events: none; transition: opacity 0.3s;
+  }
+  #levelup.show { opacity: 1; }
+  #levelup h2 { font-family: 'Bebas Neue', sans-serif; font-size: 2.5rem; letter-spacing: 5px; color: #111; }
+  #levelup p { font-size: 0.9rem; color: #666; letter-spacing: 2px; text-transform: uppercase; }
+</style>
+</head>
+<body>
+
+<div id="flash"></div>
+<div id="levelup">
+  <div style="font-size:3rem">⭐</div>
+  <h2 id="lu-title">NIVEL 2</h2>
+  <p id="lu-desc">Ahora son 2 imágenes</p>
+</div>
+
+<!-- START -->
+<div class="ov" id="scr-start">
+  <div style="font-size:3.5rem">🧠</div>
+  <h1>WORDFLASH</h1>
+  <p>Mira las imágenes — desaparecen — recuérdalas.<br>Toca las palabras correctas.</p>
+
+  <div style="width:100%;max-width:320px;display:flex;flex-direction:column;gap:16px">
+    <div>
+      <p style="font-size:0.62rem;letter-spacing:3px;color:#aaa;text-align:center;margin-bottom:10px;text-transform:uppercase">⏱ Tiempo de visualización</p>
+      <div id="time-row" style="display:flex;gap:8px;justify-content:center">
+        <button class="tbtn" data-t="3">3 seg</button>
+        <button class="tbtn sel" data-t="5">5 seg</button>
+        <button class="tbtn" data-t="7">7 seg</button>
+      </div>
+    </div>
+
+    <div style="height:1px;background:#eee"></div>
+
+    <div>
+      <p style="font-size:0.62rem;letter-spacing:3px;color:#aaa;text-align:center;margin-bottom:10px;text-transform:uppercase">🎯 Empezar en nivel</p>
+      <div id="level-row" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+        <button class="lvlbtn sel" data-l="0">Nivel 1</button>
+        <button class="lvlbtn" data-l="1">Nivel 2</button>
+        <button class="lvlbtn" data-l="2">Nivel 3</button>
+        <button class="lvlbtn" data-l="3">Nivel 4</button>
+        <button class="lvlbtn" data-l="4">Nivel 5</button>
+      </div>
+    </div>
+  </div>
+
+  <button class="big-btn" onclick="initAudio();startGame()">JUGAR</button>
+</div>
+
+<!-- LEVEL COMPLETE -->
+<div class="ov" id="scr-end" style="display:none">
+  <div id="end-emoji" style="font-size:3.5rem">⭐</div>
+  <h1 id="end-title">NIVEL<br>COMPLETO</h1>
+  <div class="stat-row">
+    <div><div class="stat-n" id="end-hits">0</div><div class="stat-l">Aciertos</div></div>
+    <div><div class="stat-n" id="end-racha">0</div><div class="stat-l">Mejor racha</div></div>
+  </div>
+  <div style="text-align:center">
+    <div style="font-size:0.62rem;letter-spacing:3px;color:#aaa;text-transform:uppercase;margin-bottom:4px">Récord de racha</div>
+    <div id="end-record" style="font-family:'Bebas Neue',sans-serif;font-size:2.3rem;color:#111;line-height:1"></div>
+    <div id="end-new" style="font-size:0.8rem;color:#FF3EB5;letter-spacing:2px;margin-top:4px;height:1.2em"></div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:12px;width:100%;max-width:280px">
+    <button class="big-btn" style="background:#f7f7f2;color:#111;border:3px solid #ddd" onclick="repeatLevel()">REPETIR NIVEL <span id="end-lvl-num">1</span></button>
+    <button class="big-btn" id="next-lvl-btn" onclick="goNextLevel()">SIGUIENTE NIVEL →</button>
+  </div>
+  <button style="background:none;border:none;font-family:'DM Sans',sans-serif;font-size:0.85rem;color:#aaa;cursor:pointer;letter-spacing:1px" onclick="goChooseLevel()">Elegir nivel</button>
+</div>
+
+<!-- GAME UI -->
+<div id="menu-fixed" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:50;justify-content:center;padding:10px 16px;background:linear-gradient(transparent,#f7f7f2 60%);">
+  <button onclick="goMenu()" style="background:#fff;border:2px solid #ddd;border-radius:12px;font-family:'DM Sans',sans-serif;font-size:0.85rem;font-weight:600;color:#999;cursor:pointer;padding:10px 32px;width:100%;max-width:320px;">← Menú principal</button>
+</div>
+
+<div id="header">
+  <div class="hstat"><div class="hstat-n" id="score-n">0</div><div class="hstat-l">Aciertos</div></div>
+  <div class="hstat"><div class="hstat-n" id="racha-n">0</div><div class="hstat-l">Racha 🔥</div></div>
+  <div class="hstat"><div class="hstat-n" id="record-n">0</div><div class="hstat-l">Récord</div></div>
+</div>
+
+<div id="level-bar">
+  <div id="level-label">NIVEL 1</div>
+  <div id="progress-bar"><div id="progress-fill" style="width:0%"></div></div>
+</div>
+
+<div id="game">
+  <div id="images-grid"></div>
+  <div id="timer-wrap"><div id="timer-bg"><div id="timer-fill" style="width:100%"></div></div></div>
+  <div id="phase-label">—</div>
+  <div id="options"></div>
+
+</div>
+
+<script>
+// ── WORD DATA ─────────────────────────────────────────────────
+const CATEGORIES = {
+  hogar:      [
+    { emoji:'🪑', word:'SILLA' },
+    { emoji:'🛏️', word:'CAMA' },
+    { emoji:'💡', word:'LÁMPARA' },
+    { emoji:'🚪', word:'PUERTA' },
+    { emoji:'🪟', word:'VENTANA' },
+  ],
+  animales:   [
+    { emoji:'🐶', word:'PERRO' },
+    { emoji:'🐱', word:'GATO' },
+    { emoji:'🐴', word:'CABALLO' },
+    { emoji:'🐦', word:'PÁJARO' },
+    { emoji:'🐟', word:'PEZ' },
+  ],
+  comida:     [
+    { emoji:'🍎', word:'MANZANA' },
+    { emoji:'🍞', word:'PAN' },
+    { emoji:'🥛', word:'LECHE' },
+    { emoji:'🥚', word:'HUEVO' },
+    { emoji:'🍊', word:'NARANJA' },
+  ],
+  transporte: [
+    { emoji:'🚗', word:'CARRO' },
+    { emoji:'✈️', word:'AVIÓN' },
+    { emoji:'🚲', word:'BICICLETA' },
+    { emoji:'⛵', word:'BARCO' },
+    { emoji:'🚂', word:'TREN' },
+  ],
+};
+
+const ALL_WORDS = Object.entries(CATEGORIES).flatMap(([cat,words])=>words.map(w=>({...w,cat})));
+
+// ── LEVEL CONFIG ───────────────────────────────────────────────
+// images: how many to show; opts: how many options; rounds per level: 10
+const LEVELS = [
+  { n:1, images:1, opts:4,  cols:1 },
+  { n:2, images:2, opts:4,  cols:2 },
+  { n:3, images:3, opts:6,  cols:3 },
+  { n:4, images:4, opts:6,  cols:2 },
+  { n:5, images:5, opts:8,  cols:3 },
+];
+const ROUNDS_PER_LEVEL = 10;
+
+// ── STATE ─────────────────────────────────────────────────────
+let showTime=5, currentLevel=0, roundInLevel=0;
+let timerInterval=null;
+let score=0, racha=0, bestRacha=0;
+let currentItems=[], selectedWords=new Set();
+let answered=false, timerTmr=null;
+let highRecord=parseInt(localStorage.getItem('wf2_record')||'0');
+
+// ── AUDIO ─────────────────────────────────────────────────────
+let AC=null;
+function initAudio(){
+  if(AC)return;
+  AC=new(window.AudioContext||window.webkitAudioContext)();
+  const buf=AC.createBuffer(1,1,22050),s=AC.createBufferSource();
+  s.buffer=buf;s.connect(AC.destination);s.start(0);
+}
+function beep(freq,dur,vol,type){
+  if(!AC)return;
+  try{
+    if(AC.state==='suspended')AC.resume();
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.connect(g);g.connect(AC.destination);
+    o.type=type||'square';
+    o.frequency.setValueAtTime(freq,AC.currentTime);
+    g.gain.setValueAtTime(vol,AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+dur);
+    o.start(AC.currentTime);o.stop(AC.currentTime+dur+0.02);
+  }catch(e){}
+}
+function playHit(){beep(880,0.1,0.8,'square');setTimeout(()=>beep(1320,0.1,0.7,'square'),80);}
+function playMiss(){beep(180,0.4,0.9,'sawtooth');}
+
+// ── DOM ───────────────────────────────────────────────────────
+const imagesGrid = document.getElementById('images-grid');
+const timerFill  = document.getElementById('timer-fill');
+const phaseEl    = document.getElementById('phase-label');
+const optionsEl  = document.getElementById('options');
+
+const scoreEl    = document.getElementById('score-n');
+const rachaEl    = document.getElementById('racha-n');
+const recordEl   = document.getElementById('record-n');
+const flashEl    = document.getElementById('flash');
+const gameWrap   = document.getElementById('game');
+const fillEl     = document.getElementById('progress-fill');
+const levelLabel = document.getElementById('level-label');
+const luEl       = document.getElementById('levelup');
+
+// Time selector
+document.querySelectorAll('.tbtn').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('.tbtn').forEach(x=>x.classList.remove('sel'));
+    b.classList.add('sel');
+    showTime=parseInt(b.dataset.t);
+  });
+});
+
+document.querySelectorAll('.lvlbtn').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('.lvlbtn').forEach(x=>x.classList.remove('sel'));
+    b.classList.add('sel');
+    startLevel=parseInt(b.dataset.l);
+  });
+});
+
+function shuffle(arr){
+  const a=[...arr];
+  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+  return a;
+}
+
+// ── GAME FLOW ─────────────────────────────────────────────────
+// Level selector handled by .lvlbtn listeners above
+let startLevel=0;
+
+function toggleMenuBtn(show){
+  const btn=document.getElementById('menu-fixed');
+  if(btn) btn.style.display=show?'flex':'none';
+}
+
+function goMenu(){
+  clearTimeout(timerTmr);
+  clearInterval(timerInterval);
+  document.getElementById('scr-end').style.display='none';
+  toggleMenuBtn(false);
+  document.getElementById('scr-start').style.display='flex';
+}
+
+function startGame(){
+  document.getElementById('scr-start').style.display='none';
+  document.getElementById('scr-end').style.display='none';
+  toggleMenuBtn(true);
+  score=0;racha=0;bestRacha=0;currentLevel=startLevel;roundInLevel=0;
+  updateHeader();
+  recordEl.textContent=highRecord;
+  nextRound();
+}
+
+function repeatLevel(){
+  document.getElementById('scr-end').style.display='none';
+  roundInLevel=0;
+  // Keep cumulative score across repeats at same level
+  racha=0;
+  updateHeader();
+  nextRound();
+}
+
+function goNextLevel(){
+  document.getElementById('scr-end').style.display='none';
+  currentLevel++;
+  roundInLevel=0;
+  score=0;racha=0;bestRacha=0;
+  updateHeader();
+  nextRound();
+}
+
+function goChooseLevel(){
+  document.getElementById('scr-end').style.display='none';
+  toggleMenuBtn(false);
+  document.getElementById('scr-start').style.display='flex';
+}
+
+function nextRound(){
+  clearTimeout(timerTmr);
+  clearInterval(timerInterval);
+  answered=false;
+  selectedWords=new Set();
+
+  const lvl=LEVELS[currentLevel];
+  levelLabel.textContent=`NIVEL ${lvl.n}`;
+  fillEl.style.width=`${(roundInLevel/ROUNDS_PER_LEVEL)*100}%`;
+
+  // Pick items for this round
+  // For level 1: any single item
+  // For level 2+: pick from same or mixed categories, ensure enough distractors
+  currentItems=pickItems(lvl.images);
+
+  // Build image grid — size cards to fill available width
+  imagesGrid.innerHTML='';
+  const cols=lvl.cols;
+  const gridW=Math.min(gameWrap.offsetWidth||360, 448)-32; // max width minus padding
+  const gap=10;
+  const sz=Math.floor((gridW-(cols-1)*gap)/cols);
+  imagesGrid.style.gridTemplateColumns=`repeat(${cols},${sz}px)`;
+  imagesGrid.style.display='grid';
+  imagesGrid.style.gap=gap+'px';
+  currentItems.forEach(item=>{
+    const card=document.createElement('div');
+    card.className='img-card';
+    card.style.width=sz+'px';
+    card.style.height=sz+'px';
+    const em=document.createElement('span');
+    em.className='emoji';
+    em.style.fontSize=Math.floor(sz*0.48)+'px';
+    em.textContent=item.emoji;
+    const cov=document.createElement('div');
+    cov.className='cover';
+    // No emoji in cover — just white
+    card.appendChild(em);
+    card.appendChild(cov);
+    imagesGrid.appendChild(card);
+  });
+
+  // Hide options & confirm
+  optionsEl.innerHTML='';
+  phaseEl.textContent='MEMORIZA';
+
+  // Set options grid columns
+  optionsEl.style.gridTemplateColumns=lvl.opts<=4?'1fr 1fr':'1fr 1fr 1fr';
+
+  // Timer — JS driven for reliability
+  timerFill.style.transition='none';
+  timerFill.style.width='100%';
+
+  const totalMs=showTime*1000;
+  const tickMs=50;
+  let elapsed=0;
+  clearInterval(timerInterval);
+  timerInterval=setInterval(()=>{
+    elapsed+=tickMs;
+    const pct=Math.max(0,100-(elapsed/totalMs)*100);
+    timerFill.style.width=pct+'%';
+    if(elapsed>=totalMs){
+      clearInterval(timerInterval);
+      showOptions(lvl);
+    }
+  }, tickMs);
+}
+
+function pickItems(count){
+  // Pick 'count' items, trying to use different categories
+  const catKeys=shuffle(Object.keys(CATEGORIES));
+  const picked=[];
+  const usedWords=new Set();
+  // First pass: one item per category
+  for(const cat of catKeys){
+    if(picked.length>=count) break;
+    const pool=shuffle(CATEGORIES[cat]);
+    const item=pool.find(w=>!usedWords.has(w.word));
+    if(item){ picked.push({...item, cat}); usedWords.add(item.word); }
+  }
+  // Second pass: fill remaining from any category
+  if(picked.length<count){
+    const allShuffled=shuffle(ALL_WORDS);
+    for(const item of allShuffled){
+      if(picked.length>=count) break;
+      if(!usedWords.has(item.word)){
+        // find its category
+        const cat=Object.keys(CATEGORIES).find(k=>CATEGORIES[k].some(w=>w.word===item.word));
+        picked.push({...item, cat});
+        usedWords.add(item.word);
+      }
+    }
+  }
+  return picked;
+}
+
+function showOptions(lvl){
+  // Cover all images
+  document.querySelectorAll('.img-card .cover').forEach(c=>c.classList.add('show'));
+  phaseEl.textContent=lvl.images===1?'¿CUÁL ERA?':`¿CUÁLES ERAN LAS ${lvl.images}?`;
+
+  // Build option pool: correct words + distractors
+  const correctWords=currentItems.map(i=>i.word);
+  const distractors=shuffle(ALL_WORDS.filter(w=>!correctWords.includes(w.word))).slice(0,lvl.opts-correctWords.length).map(w=>w.word);
+  const allOpts=shuffle([...correctWords,...distractors]);
+
+  optionsEl.innerHTML='';
+  allOpts.forEach(opt=>{
+    const btn=document.createElement('button');
+    btn.className='opt-btn';
+    btn.textContent=opt;
+    btn.addEventListener('pointerdown',()=>toggleOption(opt,btn,lvl));
+    optionsEl.appendChild(btn);
+  });
+
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    optionsEl.querySelectorAll('.opt-btn').forEach(b=>b.classList.add('visible'));
+  }));
+
+  // Level 1: auto-confirm on tap; level 2+: show confirm button
+  if(lvl.images===1){
+    // handled in toggleOption directly
+  } else {
+    }
+
+  timerFill.style.transition='none';
+  timerFill.style.width='0%';
+}
+
+function toggleOption(word,btn,lvl){
+  if(answered)return;
+  if(btn.classList.contains('correct')||btn.classList.contains('wrong')) return;
+
+  const correctWords=currentItems.map(i=>i.word);
+  const isCorrect=correctWords.includes(word);
+  let hadError=document.querySelectorAll('.opt-btn.wrong').length>0;
+
+  if(isCorrect){
+    btn.classList.add('correct');
+    selectedWords.add(word);
+  } else {
+    btn.classList.add('wrong');
+    hadError=true;
+  }
+
+  // Round ends when all correct words have been found
+  const correctFound=document.querySelectorAll('.opt-btn.correct').length;
+  if(correctFound>=currentItems.length){
+    answered=true;
+    const allRight=!hadError && document.querySelectorAll('.opt-btn.wrong').length===0;
+    registerHit(allRight);
+    setTimeout(advance, allRight?800:1400);
+  }
+}
+
+function confirmAnswer(){
+  if(answered)return;
+  const lvl=LEVELS[currentLevel];
+  if(lvl.images===1)return;
+  answered=true;
+
+  const correctWords=new Set(currentItems.map(i=>i.word));
+  let allCorrect=true;
+
+  Array.from(optionsEl.children).forEach(btn=>{
+    const w=btn.textContent;
+    const wasSelected=selectedWords.has(w);
+    const isCorrect=correctWords.has(w);
+
+    if(wasSelected && isCorrect){ btn.classList.remove('selected'); btn.classList.add('correct'); }
+    else if(wasSelected && !isCorrect){ btn.classList.add('wrong'); allCorrect=false; }
+    else if(!wasSelected && isCorrect){ btn.classList.add('missed'); allCorrect=false; }
+  });
+
+  registerHit(allCorrect);
+  setTimeout(advance, allCorrect?800:1600);
+}
+
+function registerHit(correct){
+  if(correct){
+    score++;racha++;
+    if(racha>bestRacha)bestRacha=racha;
+    playHit();doFlash('hit');
+  } else {
+    racha=0;
+    playMiss();doFlash('miss');
+  }
+  updateHeader();
+}
+
+function advance(){
+  roundInLevel++;
+  if(roundInLevel>=ROUNDS_PER_LEVEL){
+    showLevelComplete();
+  } else {
+    nextRound();
+  }
+}
+
+function showLevelUp(cb){
+  const lvl=LEVELS[currentLevel];
+  document.getElementById('lu-title').textContent=`NIVEL ${lvl.n}`;
+  const desc=['','Ahora son 2 imágenes','Ahora son 3 imágenes','Ahora son 4 imágenes','¡Nivel máximo! 5 imágenes'];
+  document.getElementById('lu-desc').textContent=desc[lvl.n-1]||'';
+  luEl.classList.add('show');
+  setTimeout(()=>{luEl.classList.remove('show');setTimeout(cb,300);},2000);
+}
+
+function showLevelComplete(){
+  clearTimeout(timerTmr);
+  clearInterval(timerInterval);
+  const isNew=bestRacha>highRecord;
+  if(isNew){highRecord=bestRacha;localStorage.setItem('wf2_record',highRecord);}
+  const lvlN=LEVELS[currentLevel].n;
+  const isLast=currentLevel>=LEVELS.length-1;
+  const pct=Math.round((score/ROUNDS_PER_LEVEL)*100);
+  document.getElementById('end-emoji').textContent=pct===100?'🏆':pct>=70?'⭐':'💪';
+  document.getElementById('end-title').textContent=isLast?'NIVEL\nMÁXIMO':'NIVEL\nCOMPLETO';
+  document.getElementById('end-hits').textContent=score;
+  document.getElementById('end-racha').textContent=bestRacha;
+  document.getElementById('end-record').textContent=highRecord;
+  document.getElementById('end-new').textContent=isNew&&bestRacha>0?'🏆 NUEVO RÉCORD':'';
+  document.getElementById('end-lvl-num').textContent=lvlN;
+  const nextBtn=document.getElementById('next-lvl-btn');
+  if(isLast){
+    nextBtn.style.display='none';
+  } else {
+    nextBtn.style.display='block';
+    nextBtn.textContent='NIVEL '+(lvlN+1)+' →';
+  }
+  toggleMenuBtn(false);
+  document.getElementById('scr-end').style.display='flex';
+}
+
+function updateHeader(){
+  scoreEl.textContent=score;
+  rachaEl.textContent=racha;
+  rachaEl.classList.toggle('hot',racha>=3);
+  recordEl.textContent=highRecord;
+}
+
+function doFlash(type){
+  flashEl.className='';void flashEl.offsetWidth;flashEl.className=type;
+}
+</script>
+
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js');
+    });
+  }
+</script>
+</body>
+</html>
